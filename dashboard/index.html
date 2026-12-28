@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Freight cost and claims dashboard</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;700&display=swap">
+<style>
+:root{--bg:#f3f1ec;--card:#fff;--ink:#1d2430;--soft:#5d6675;--line:#e2ded6;--brick:#c8371e;--navy:#1f4e79;--teal:#2a8c82;--sand:#c9b99a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Schibsted Grotesk",system-ui,sans-serif}
+header{background:var(--ink);color:#fff;padding:22px clamp(16px,4vw,40px)}
+header h1{margin:0;font-size:clamp(24px,3.4vw,34px);line-height:1.1}
+header p{margin:6px 0 0;color:#c7ccd6}
+.note{display:inline-block;margin-top:10px;padding:3px 10px;border:1px solid #6a7384;border-radius:99px;font-size:13px;color:#dfe3ea}
+main{max-width:1240px;margin:auto;padding:20px clamp(16px,3vw,32px) 48px}
+.filters{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-bottom:18px}
+label{display:flex;flex-direction:column;font-size:13px;font-weight:600;color:var(--soft)}
+select{font:inherit;font-size:16px;margin-top:4px;padding:8px 10px;min-height:44px;border:1px solid var(--line);border-radius:8px;background:#fff}
+.kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.kpi{background:var(--card);border-radius:10px;padding:16px;border-top:4px solid var(--navy)}
+.kpi.bad{border-top-color:var(--brick)}.kpi.good{border-top-color:var(--teal)}
+.kpi b{display:block;font-size:13px;color:var(--soft);font-weight:600}
+.kpi span{display:block;font-size:28px;font-weight:700;margin:4px 0}
+.kpi small{color:var(--soft);font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.panel{background:var(--card);border-radius:10px;padding:18px}
+.panel.wide{grid-column:1/-1}
+.panel h2{margin:0;font-size:18px}
+.find{margin:4px 0 12px;color:var(--soft)}
+.find strong{color:var(--ink)}
+.chart{position:relative;height:280px}
+.scroll{overflow-x:auto;max-height:340px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{position:sticky;top:0;background:#fff;color:var(--soft);font-weight:600}
+td.n,th.n{text-align:right}
+footer{color:var(--soft);font-size:13px;margin-top:24px}
+@media(max-width:900px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.grid{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Freight cost and claims dashboard</h1>
+  <p>Northbridge Medical Supply · Global transportation · January to December 2026</p>
+  <span class="note">Simulated data for a fictional company</span>
+</header>
+
+<main>
+  <div class="filters">
+    <label for="site">Site<select id="site"><option value="">All sites</option></select></label>
+    <label for="mode">Mode<select id="mode"><option value="">All modes</option></select></label>
+  </div>
+
+  <section class="kpis" id="kpis"></section>
+
+  <section class="grid">
+    <div class="panel wide">
+      <h2>Freight spend vs budget</h2>
+      <p class="find" id="f-budget"></p>
+      <div class="chart"><canvas id="c-budget"></canvas></div>
+    </div>
+
+    <div class="panel">
+      <h2>Spend and claim rate by carrier</h2>
+      <p class="find" id="f-carrier"></p>
+      <div class="chart"><canvas id="c-carrier"></canvas></div>
+    </div>
+
+    <div class="panel">
+      <h2>Claims by root cause</h2>
+      <p class="find" id="f-claims"></p>
+      <div class="chart"><canvas id="c-claims"></canvas></div>
+    </div>
+
+    <div class="panel wide">
+      <h2>Freight pay adherence: recoverable freight by customer</h2>
+      <p class="find" id="f-payer"></p>
+      <div class="scroll"><table id="t-payer"></table></div>
+    </div>
+
+    <div class="panel">
+      <h2>Accessorial charges by month</h2>
+      <p class="find" id="f-acc"></p>
+      <div class="chart"><canvas id="c-acc"></canvas></div>
+    </div>
+
+    <div class="panel">
+      <h2>Premium air freight by reason</h2>
+      <p class="find" id="f-prem"></p>
+      <div class="chart"><canvas id="c-prem"></canvas></div>
+    </div>
+
+    <div class="panel wide">
+      <h2>Invoice audit: likely overcharges</h2>
+      <p class="find" id="f-inv"></p>
+      <div class="scroll"><table id="t-inv"></table></div>
+    </div>
+  </section>
+
+  <footer>Built with Python, DuckDB SQL and Chart.js. All companies, customers and carriers are fictional; the data is simulated to reflect common freight patterns.</footer>
+</main>
+
+<script src="data.js"></script>
+<script src="vendor/chart.umd.js"></script>
+<script>
+{
+const D = window.DATA;
+const $ = id => document.getElementById(id);
+const usd = v => '$' + Math.round(v).toLocaleString();
+const usdK = v => Math.abs(v) >= 1e6 ? '$' + (v / 1e6).toFixed(1) + 'M' : '$' + (v / 1000).toFixed(v >= 1e5 ? 0 : 1) + 'K';
+const pct = v => (v * 100).toFixed(1) + '%';
+const sum = (rows, k) => rows.reduce((t, r) => t + (r[k] || 0), 0);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const mIdx = d => +d.slice(5, 7) - 1;
+const carrierName = Object.fromEntries(D.carriers.map(c => [c.carrier_id, c.carrier_name]));
+const carrierMode = Object.fromEntries(D.carriers.map(c => [c.carrier_id, c.mode]));
+const C = { navy: '#1f4e79', brick: '#c8371e', teal: '#2a8c82', sand: '#c9b99a', grey: '#9aa3b0' };
+
+D.sites.forEach(s => $('site').add(new Option(s.site_name, s.site_id)));
+[...new Set(D.carriers.map(c => c.mode))].forEach(m => $('mode').add(new Option(m, m)));
+
+Chart.defaults.font.family = '"Schibsted Grotesk", system-ui, sans-serif';
+Chart.defaults.color = '#5d6675';
+Chart.defaults.maintainAspectRatio = false;
+const charts = {};
+const draw = (id, cfg) => { charts[id]?.destroy(); charts[id] = new Chart($(id), cfg); };
+const money = { ticks: { callback: v => usdK(v) } };
+
+function render() {
+  const site = $('site').value, mode = $('mode').value;
+  const keep = r => (!site || r.site_id === site) && (!mode || (r.mode || carrierMode[r.carrier_id]) === mode);
+
+  const spend = D.spend.filter(keep), budget = D.budget.filter(keep);
+  const payer = D.payer_exceptions.filter(keep), claims = D.claims.filter(keep);
+  const acc = D.accessorials.filter(keep), inv = D.invoice_flags.filter(keep);
+  const prem = D.premium.filter(r => (!site || r.site_id === site) && (!mode || mode === 'Air Expedite'));
+
+  // ---- KPIs
+  const tot = sum(spend, 'spend'), bud = sum(budget, 'budget_amount'), varPct = bud ? (tot - bud) / bud : 0;
+  const rec = sum(payer, 'recoverable_amount');
+  const cAmt = sum(claims, 'claim_amount'), cRec = sum(claims, 'recovered_amount');
+  const closed = claims.filter(c => c.status !== 'Open');
+  const recRate = sum(closed, 'claim_amount') ? sum(closed, 'recovered_amount') / sum(closed, 'claim_amount') : 0;
+  const premSpend = sum(spend.filter(r => r.mode === 'Air Expedite'), 'spend');
+  const accSpend = sum(spend, 'accessorials');
+  const K = [
+    ['Freight spend', usd(tot), `${varPct >= 0 ? '+' : ''}${pct(varPct)} vs budget`, varPct > 0.02 ? 'bad' : 'good'],
+    ['Recoverable freight', usd(rec), `${payer.length} shipments paid in error`, 'bad'],
+    ['Claims filed', usd(cAmt), `${claims.length} claims, ${usd(cRec)} recovered`, ''],
+    ['Claim recovery rate', pct(recRate), 'of closed claim dollars', recRate < 0.6 ? 'bad' : 'good'],
+    ['Premium freight', pct(tot ? premSpend / tot : 0), `${usd(premSpend)} air expedite`, premSpend / tot > 0.1 ? 'bad' : ''],
+  ];
+  $('kpis').innerHTML = K.map(([b, v, s, cls]) =>
+    `<div class="kpi ${cls}"><b>${b}</b><span>${v}</span><small>${s}</small></div>`).join('');
+
+  // ---- Spend vs budget by month
+  const act = Array(12).fill(0), plan = Array(12).fill(0);
+  spend.forEach(r => act[mIdx(r.month)] += r.spend);
+  budget.forEach(r => plan[mIdx(r.month)] += r.budget_amount);
+  const over = act.map((a, i) => a - plan[i]);
+  const worst = over.indexOf(Math.max(...over));
+  $('f-budget').innerHTML = bud ? `Spend is <strong>${pct(varPct)}</strong> ${varPct >= 0 ? 'over' : 'under'} budget for the year. The largest overrun is <strong>${MONTHS[worst]}</strong> at <strong>${usd(over[worst])}</strong> over plan.` : '';
+  draw('c-budget', { data: { labels: MONTHS, datasets: [
+    { type: 'bar', label: 'Actual spend', data: act, backgroundColor: act.map((a, i) => a > plan[i] ? C.brick : C.navy) },
+    { type: 'line', label: 'Budget', data: plan, borderColor: '#1d2430', borderDash: [6, 4], pointRadius: 0, tension: .2 } ] },
+    options: { scales: { y: money } } });
+
+  // ---- Carriers: spend + claims per 1,000 shipments
+  const ids = [...new Set(spend.map(r => r.carrier_id))];
+  const cs = ids.map(id => {
+    const ship = sum(spend.filter(r => r.carrier_id === id), 'shipments');
+    const n = claims.filter(c => c.carrier_id === id).length;
+    return { id, name: carrierName[id], spend: sum(spend.filter(r => r.carrier_id === id), 'spend'), rate: ship ? n / ship * 1000 : 0 };
+  }).sort((a, b) => b.spend - a.spend);
+  const hi = cs.reduce((m, c) => c.rate > m.rate ? c : m, { rate: 0 });
+  const others = cs.filter(c => c !== hi), avgOther = others.length ? sum(others, 'rate') / others.length : 0;
+  $('f-carrier').innerHTML = hi.name ? `<strong>${hi.name}</strong> files <strong>${hi.rate.toFixed(1)}</strong> claims per 1,000 shipments${avgOther ? `, ${(hi.rate / avgOther).toFixed(1)}x the other carriers` : ''}.` : '';
+  draw('c-carrier', { data: { labels: cs.map(c => c.name), datasets: [
+    { type: 'bar', label: 'Spend', data: cs.map(c => c.spend), backgroundColor: C.navy, yAxisID: 'y', order: 2 },
+    { type: 'line', label: 'Claims per 1,000 shipments', data: cs.map(c => c.rate), borderColor: C.brick, backgroundColor: C.brick, showLine: false, pointRadius: 7, yAxisID: 'y2', order: 1 } ] },
+    options: { scales: { y: money, y2: { position: 'right', min: 0, grid: { display: false }, title: { display: true, text: 'Claims / 1,000' } } } } });
+
+  // ---- Claims by root cause, recovered vs unrecovered
+  const causes = [...new Set(D.claims.map(c => c.root_cause))];
+  const by = causes.map(k => { const r = claims.filter(c => c.root_cause === k); return { k, amt: sum(r, 'claim_amount'), rec: sum(r, 'recovered_amount') }; })
+    .sort((a, b) => b.amt - a.amt);
+  const open = claims.filter(c => c.status === 'Open');
+  $('f-claims').innerHTML = by[0]?.amt ? `<strong>${by[0].k}</strong> drives the most claim dollars (${usd(by[0].amt)}). <strong>${open.length}</strong> claims worth <strong>${usd(sum(open, 'claim_amount'))}</strong> are still open.` : 'No claims for this selection.';
+  draw('c-claims', { type: 'bar', data: { labels: by.map(b => b.k), datasets: [
+    { label: 'Recovered', data: by.map(b => b.rec), backgroundColor: C.teal },
+    { label: 'Not recovered', data: by.map(b => b.amt - b.rec), backgroundColor: C.sand } ] },
+    options: { indexAxis: 'y', scales: { x: { stacked: true, ...money }, y: { stacked: true } } } });
+
+  // ---- Payer exceptions by customer
+  const byCust = {};
+  payer.forEach(r => {
+    const c = byCust[r.customer_id] ??= { name: r.customer_name, terms: r.shipping_terms, n: 0, amt: 0 };
+    c.n++; c.amt += r.recoverable_amount;
+  });
+  const rows = Object.values(byCust).sort((a, b) => b.amt - a.amt);
+  const top5 = sum(rows.slice(0, 5), 'amt');
+  $('f-payer').innerHTML = rec ? `<strong>${usd(rec)}</strong> was paid by Northbridge although the customer's terms say the customer pays. The top 5 customers account for <strong>${pct(top5 / rec)}</strong>, so fixing their account setup is the fastest win.` : 'No exceptions for this selection.';
+  $('t-payer').innerHTML = '<thead><tr><th>Customer</th><th>Terms</th><th class="n">Shipments</th><th class="n">Recoverable</th></tr></thead><tbody>' +
+    rows.map(r => `<tr><td>${esc(r.name)}</td><td>${esc(r.terms)}</td><td class="n">${r.n}</td><td class="n">${usd(r.amt)}</td></tr>`).join('') + '</tbody>';
+
+  // ---- Accessorials by month and type
+  const types = [...new Set(D.accessorials.map(a => a.accessorial_type))];
+  const pal = [C.brick, C.navy, C.teal, C.sand, C.grey, '#7a5c99', '#d49a3a'];
+  const tTot = types.map(t => sum(acc.filter(a => a.accessorial_type === t), 'accessorial_spend'));
+  const topT = types[tTot.indexOf(Math.max(...tTot))];
+  const det = Array(12).fill(0); acc.filter(a => a.accessorial_type === 'Detention').forEach(a => det[mIdx(a.month)] += a.accessorial_spend);
+  const peak = det.indexOf(Math.max(...det));
+  $('f-acc').innerHTML = topT ? `<strong>${topT}</strong> is the biggest accessorial (${usd(Math.max(...tTot))}).` + (det[peak] ? ` Detention peaks in <strong>${MONTHS[peak]}</strong>, worth checking dock appointments at that site.` : '') : 'No accessorials for this selection.';
+  draw('c-acc', { type: 'bar', data: { labels: MONTHS, datasets: types.map((t, i) => {
+      const v = Array(12).fill(0); acc.filter(a => a.accessorial_type === t).forEach(a => v[mIdx(a.month)] += a.accessorial_spend);
+      return { label: t, data: v, backgroundColor: pal[i % pal.length] }; }) },
+    options: { scales: { x: { stacked: true }, y: { stacked: true, ...money } }, plugins: { legend: { labels: { boxWidth: 12 } } } } });
+
+  // ---- Premium freight reasons
+  const reasons = [...new Set(D.premium.map(p => p.premium_reason))];
+  const rv = reasons.map(r => sum(prem.filter(p => p.premium_reason === r), 'premium_spend'));
+  const order = reasons.map((r, i) => [r, rv[i]]).sort((a, b) => b[1] - a[1]);
+  const pTot = sum(prem, 'premium_spend');
+  const q4 = sum(prem.filter(p => mIdx(p.month) >= 10), 'premium_spend');
+  $('f-prem').innerHTML = pTot ? `<strong>${order[0][0]}</strong> causes ${pct(order[0][1] / pTot)} of premium spend. Nov and Dec alone are <strong>${pct(q4 / pTot)}</strong> of the year.` : 'Premium freight is air expedite only.';
+  draw('c-prem', { type: 'bar', data: { labels: order.map(o => o[0]), datasets: [{ label: 'Air expedite spend', data: order.map(o => o[1]), backgroundColor: C.brick }] },
+    options: { indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: money } } });
+
+  // ---- Invoice audit
+  $('f-inv').innerHTML = inv.length ? `<strong>${inv.length}</strong> invoices have a fuel surcharge under 15% of base, which suggests the base rate was overbilled. Estimated overcharge: <strong>${usd(sum(inv, 'est_overcharge'))}</strong>.` : 'No flagged invoices for this selection.';
+  $('t-inv').innerHTML = '<thead><tr><th>Shipment</th><th>Date</th><th>Site</th><th>Carrier</th><th class="n">Base</th><th class="n">Fuel %</th><th class="n">Est. overcharge</th></tr></thead><tbody>' +
+    inv.map(r => `<tr><td>${esc(r.shipment_id)}</td><td>${esc(r.ship_date)}</td><td>${esc(r.site_id)}</td><td>${esc(carrierName[r.carrier_id])}</td><td class="n">${usd(r.base_charge)}</td><td class="n">${r.fuel_pct}%</td><td class="n">${usd(r.est_overcharge)}</td></tr>`).join('') + '</tbody>';
+}
+
+$('site').onchange = $('mode').onchange = render;
+render();
+}
+</script>
+</body>
+</html>

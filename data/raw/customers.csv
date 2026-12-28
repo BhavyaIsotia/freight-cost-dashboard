@@ -1,0 +1,41 @@
+customer_id,customer_name,shipping_terms,region
+C001,Northgate Clinics (C001),Prepaid & Add,West
+C002,Lakeview Hospital (C002),Prepaid,Southeast
+C003,Mercy Health (C003),Prepaid,Northeast
+C004,Harbor Hospital (C004),Prepaid & Add,Midwest
+C005,Riverside Medical Center (C005),Prepaid,Northeast
+C006,Summit Health Partners (C006),Prepaid & Add,Southeast
+C007,Mercy Clinics (C007),Prepaid & Add,Northeast
+C008,Riverside Health (C008),Prepaid,Northeast
+C009,Harbor Hospital (C009),Prepaid & Add,Southeast
+C010,Riverside Hospital (C010),Prepaid & Add,Northeast
+C011,Northgate Specialty Care (C011),Prepaid & Add,West
+C012,Pinecrest Surgical (C012),Prepaid,Midwest
+C013,Pinecrest Medical Center (C013),Prepaid,West
+C014,Cedar Medical Center (C014),Prepaid & Add,Southeast
+C015,Pinecrest Hospital (C015),Prepaid & Add,Midwest
+C016,Lakeview Health Partners (C016),Prepaid & Add,Midwest
+C017,Northgate Surgical (C017),Prepaid & Add,Southeast
+C018,Harbor Hospital (C018),Prepaid,Midwest
+C019,Mercy Health Partners (C019),Prepaid,Midwest
+C020,St. Anne Surgical (C020),Collect,West
+C021,Lakeview Specialty Care (C021),Prepaid & Add,Southeast
+C022,Cedar Medical Center (C022),Prepaid,West
+C023,Pinecrest Specialty Care (C023),Prepaid & Add,Northeast
+C024,Cedar Specialty Care (C024),Prepaid,Northeast
+C025,St. Anne Specialty Care (C025),Collect,Southeast
+C026,Harbor Clinics (C026),Collect,West
+C027,Harbor Hospital (C027),Prepaid,Northeast
+C028,Pinecrest Health Partners (C028),Prepaid,West
+C029,Lakeview Medical Center (C029),Prepaid & Add,Midwest
+C030,Valley Surgical (C030),Prepaid,Midwest
+C031,Harbor Hospital (C031),Prepaid & Add,Northeast
+C032,Northgate Specialty Care (C032),Prepaid,Midwest
+C033,Harbor Clinics (C033),Collect,Northeast
+C034,Summit Hospital (C034),Collect,Midwest
+C035,Summit Health Partners (C035),Collect,West
+C036,Riverside Hospital (C036),Prepaid & Add,West
+C037,Lakeview Surgical (C037),Prepaid,West
+C038,St. Anne Specialty Care (C038),Collect,Northeast
+C039,Lakeview Health (C039),Prepaid,West
+C040,St. Anne Surgical (C040),Prepaid,Midwest
